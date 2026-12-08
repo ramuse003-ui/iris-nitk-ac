@@ -215,7 +215,7 @@ input:focus,select:focus{border-color:var(--ac)}
   <div class="vh pvh" id="pvh"><button onclick="showView('dashboard')" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span>Profile</span></div>
   <main id="pmn" style="padding:0 11px 40px">
     <div class="card prof" style="cursor:default"><img class="av" id="qav" alt="Profile photo" onclick="openPic()"><div class="pi l"><b id="qnm"></b><div id="qsm"></div><div id="qbr"></div></div></div>
-    <button class="btn o" style="margin:14px 0 0" onclick="openEdit()">Edit</button>
+    <!-- Edit details lives on the More tab. -->
     <div class="tabs2"><button id="tbP" class="on" onclick="ptab('P')">Personal</button><button id="tbA" onclick="ptab('A')">Academics</button></div>
     <div class="pc" id="pc"></div>
   </main>
@@ -523,7 +523,7 @@ function showView(v){
   show("other");$("otl").textContent=TITLES[v]||v;
   if(v==="more"){
     $("n3").classList.add("on");
-    $("obd").innerHTML='<div style="width:100%"><div style="margin-bottom:16px;color:var(--tx)">Signed in as <b>'+esc(cur.name)+'</b></div><button class="btn o" style="color:#ff6b6b;border-color:#3a2020" onclick="confirmDelete()">Delete my account</button><div class="hint" style="text-align:center">Your data is stored securely on the IRIS server.</div></div>';
+    $("obd").innerHTML='<div style="width:100%"><div style="margin-bottom:16px;color:var(--tx)">Signed in as <b>'+esc(cur.name)+'</b></div><button class="btn o" style="margin-bottom:12px" onclick="openEdit()">Edit details</button><button class="btn o" style="color:#ff6b6b;border-color:#3a2020" onclick="confirmDelete()">Delete my account</button><div class="hint" style="text-align:center">Your data is stored securely on the IRIS server.</div></div>';
   }else{
     if(v==="categories")$("n2").classList.add("on");
     $("obd").textContent="Coming soon.";
@@ -597,45 +597,81 @@ function startPendingPoll(){
     if(!$("pending").classList.contains("on")||$("pendBadge").textContent==="Pending approval"&&st==="rejected")renderStatus(st);
   },5000);
 }
+function isAuthError(e){
+  if(!e)return false;
+  const s=e.status||0,m=String(e.message||e.error_description||"");
+  return s===400||s===401||s===403||/jwt|token|refresh|session|user not found|invalid/i.test(m);
+}
 function startApprovedSync(){
   stopSync();
   chan=sb.channel("iris-"+userId)
     .on("postgres_changes",{event:"*",schema:"public",table:"profiles",filter:`id=eq.${userId}`},async payload=>{
-      if(payload.eventType==="DELETE"){handleDeleted();return}
+      if(payload.eventType==="DELETE"){await handleDeleted();return}
       if(payload.new&&payload.new.status&&payload.new.status!=="approved"){stopSync();renderStatus(payload.new.status);return}
       const ok=await loadAll();
-      if(ok===null){handleDeleted();return}
+      if(ok===null){await handleDeleted();return}
       if(ok===true)render();
     }).subscribe();
-  poll=setInterval(async()=>{
-    if(!online()||!userId)return;
-    try{
-      const {data:p}=await sb.from("profiles").select("id,updated_at,status").eq("id",userId).maybeSingle();
-      if(!p){
-        // A rejected account can no longer read its own row, so ask the RPC.
-        const st=await myStatus();
-        if(st===undefined)return;
-        if(st===null){handleDeleted();return}
-        stopSync();renderStatus(st);return;
-      }
-      if(p.status&&p.status!=="approved"){stopSync();renderStatus(p.status);return}
-      if(!raw||p.updated_at!==raw.updated_at){
-        const ok=await loadAll();
-        if(ok===null){handleDeleted();return}
-        if(ok===true&&!$("edit").classList.contains("on"))render();
-      }
-    }catch(e){}
-  },30000);
+  poll=setInterval(syncTick,20000);
 }
-async function handleDeleted(){
-  stopSync();
-  userId=null;cur=null;raw=null;courseList=[];photoUrl=null;
-  try{await sb.auth.signOut({scope:"local"})}catch(e){}
-  $("nav").style.display="none";
-  resetToRegister("Your account is no longer available. Please register again.");
+async function syncTick(){
+  if(!userId||!sb||!online())return;
+  try{
+    const {data:{user},error}=await sb.auth.getUser();
+    if(error){ if(isAuthError(error))await handleDeleted(); return }
+    if(!user){await handleDeleted();return}
+    const {data:p,error:pe}=await sb.from("profiles").select("id,updated_at,status").eq("id",userId).maybeSingle();
+    if(pe)return;
+    if(!p){
+      // A rejected account can no longer read its own row, so ask the RPC.
+      const st=await myStatus();
+      if(st===undefined)return;
+      if(st===null){await handleDeleted();return}
+      stopSync();renderStatus(st);return;
+    }
+    if(p.status&&p.status!=="approved"){stopSync();renderStatus(p.status);return}
+    if(!raw||p.updated_at!==raw.updated_at){
+      const ok=await loadAll();
+      if(ok===null){await handleDeleted();return}
+      if(ok===true&&!$("edit").classList.contains("on"))render();
+    }
+  }catch(e){}
+}
+/* Session re-check: runs on visibilitychange/focus so an account deleted by the
+ * admin while the app was in the background is caught before stale data shows. */
+async function validateSession(){
+  if(!userId||!sb||!online())return;
+  try{
+    const {data:{user},error}=await sb.auth.getUser();
+    if(error){ if(isAuthError(error))await handleDeleted(); return }
+    if(!user){await handleDeleted();return}
+  }catch(e){return}
+  const st=await myStatus();
+  if(st===undefined)return;
+  if(st===null){await handleDeleted();return}
+  if(st!=="approved"){
+    if(!$("pending").classList.contains("on"))renderStatus(st);
+    return;
+  }
+  if(!cur){
+    const ok=await loadAll();
+    if(ok===null){await handleDeleted();return}
+    if(ok===true)showApp();
+  }
+}
+async function handleDeleted(m){
+  await doLocalSignOut();
+  resetToRegister(m||"Your account is no longer available. Please register again.");
+}
+function clearRenderedData(){
+  ["pav","vimg","qav"].forEach(id=>{const el=$(id);if(el)el.removeAttribute("src")});
+  ["pnm","psm","pbr","hn","hr"].forEach(id=>{const el=$(id);if(el)el.textContent=""});
+  ["crs","pc","obd","editForm"].forEach(id=>{const el=$(id);if(el)el.innerHTML=""});
+  if($("dialog"))closeDialog();
 }
 function resetToRegister(m){
   photoData=null;
+  clearRenderedData();
   $("rp").value="";$("lu").value="";$("lp").value="";
   show("auth");tab("R");
   setErr("eR",m||"");
@@ -695,8 +731,7 @@ function editSel(){
 }
 function closeEdit(){
   if(!cur)return;
-  show("pview");
-  $("nav").style.display="none";
+  showView("more");
 }
 async function doEdit(){
   if(busy||!cur)return;
@@ -732,7 +767,7 @@ async function doEdit(){
     if(error){setErr("eE",friendly(error));return}
     const {error:ce}=await sb.rpc("replace_my_courses",{p_courses:sel});
     if(ce){setErr("eE","Profile saved, but the courses could not be saved: "+friendly(ce));await loadAll();render();return}
-    await loadAll();render();openProfile();
+    await loadAll();render();showView("more");
     toast("Profile updated.");
   }catch(e){setErr("eE",friendly(e))}
   finally{busy=false;btn.disabled=false;btn.textContent="Save changes"}
@@ -763,8 +798,7 @@ async function doDelete(){
     if(error){setErr("de","Wrong password.");return}
     await callDeleteAccount();
     closeDialog();
-    await doLocalSignOut();
-    resetToRegister("Your account has been deleted. You can register again.");
+    await handleDeleted("Your account has been deleted. You can register again.");
   }catch(e){setErr("de",friendly(e))}
   finally{busy=false;btn.disabled=false;btn.textContent="Delete my account"}
 }
@@ -785,7 +819,8 @@ async function callDeleteAccount(targetId){
 async function doLocalSignOut(){
   stopSync();
   try{await sb.auth.signOut({scope:"local"})}catch(e){}
-  userId=null;cur=null;raw=null;courseList=[];photoUrl=null;
+  userId=null;cur=null;raw=null;courseList=[];photoUrl=null;photoData=null;lastRoll="";
+  clearRenderedData();
 }
 
 /* ---- install gate ---- */
@@ -802,12 +837,14 @@ function isIOS(){return /iPad|iPhone|iPod/.test(ua())||(navigator.platform==="Ma
 function isAndroid(){return /Android/i.test(ua())}
 function isInApp(){return /(FBAN|FBAV|FB_IAB|Instagram|WhatsApp|MicroMessenger|Snapchat|Pinterest|LinkedInApp|Line\/)/i.test(ua())}
 function isIOSNonSafari(){return isIOS()&&/(CriOS|FxiOS|EdgiOS|OPiOS|mercury)/i.test(ua())}
+let gateTimer=null;
 function showGate(){
   document.querySelectorAll(".view").forEach(v=>v.classList.remove("on"));
   $("nav").style.display="none";
   $("install").classList.add("on");
   const t=$("gateText"),steps=$("gateSteps"),btn=$("gateBtn");
   btn.style.display="none";steps.innerHTML="";t.textContent="";
+  clearTimeout(gateTimer);
   if(isInApp()){
     t.textContent="Open IRIS in a real browser to install it.";
     steps.innerHTML='<p class="gateP">This page opened inside another app. Tap the menu and choose <b>Open in '+(isIOS()?"Safari":"Chrome")+'</b>, then add IRIS to your Home Screen.</p>';
@@ -820,40 +857,64 @@ function showGate(){
     return;
   }
   if(isAndroid()){
-    const p=window.__irisInstallPrompt;
-    if(p){
+    if(window.__irisInstallPrompt){
       t.textContent="Install IRIS for the full app experience.";
       btn.style.display="block";
     }else{
-      t.textContent="Install IRIS from Chrome";
-      steps.innerHTML='<ol class="gateSteps"><li>Open this page in Chrome.</li><li>Tap the <b>⋮</b> menu.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Confirm <b>Install</b>.</li></ol>';
+      t.textContent="Preparing the install…";
     }
+    // Chrome can fire the event late, or never after a dismissed prompt.
+    gateTimer=setTimeout(()=>{if(!window.__irisInstallPrompt)showAndroidFallback()},4000);
     return;
   }
   t.textContent="Install IRIS on your phone";
   steps.innerHTML='<p class="gateP">Open this link on an Android phone in Chrome, or on an iPhone in Safari, then add IRIS to your Home Screen.</p>';
 }
+function showAndroidFallback(){
+  if(!$("install")||!$("install").classList.contains("on"))return;
+  clearTimeout(gateTimer);
+  $("gateBtn").style.display="none";
+  $("gateText").textContent="Tap the browser menu (three dots), then Install app.";
+  $("gateSteps").innerHTML='<ol class="gateSteps"><li>Tap the <b>⋮</b> menu in Chrome.</li><li>Tap <b>Install app</b>.</li><li>Tap <b>Install</b> to confirm.</li></ol>'+
+    '<p class="gateP"><b>Do not choose “Add to home screen”</b> — that only creates a shortcut with a Chrome badge, so IRIS would not open as a full app.</p>';
+}
+function showInstalled(){
+  clearTimeout(gateTimer);
+  if(!$("install"))return;
+  $("gateBtn").style.display="none";
+  $("gateSteps").innerHTML="";
+  $("gateText").innerHTML="<b>Installed.</b> Open IRIS from your home screen.";
+}
+window.addEventListener("appinstalled",()=>{
+  window.__irisInstallPrompt=null;
+  if($("install")&&$("install").classList.contains("on"))showInstalled();
+});
 window.__irisPromptReady=function(){
   const p=window.__irisInstallPrompt;
   if(!p)return;
+  clearTimeout(gateTimer);
   if($("install")&&$("install").classList.contains("on")&&isAndroid()&&!isInApp()&&!isIOS()){
     $("gateText").textContent="Install IRIS for the full app experience.";
     $("gateSteps").innerHTML="";
     $("gateBtn").style.display="block";
   }
 };
+// The event may have fired before this script ran; use the stored one right away.
+if(window.__irisInstallPrompt)window.__irisPromptReady();
 async function doInstall(){
   const p=window.__irisInstallPrompt;
-  if(!p)return;
+  if(!p){showAndroidFallback();return}
+  const btn=$("gateBtn");btn.disabled=true;
   let outcome="dismissed";
   try{
     p.prompt();
     const r=await p.userChoice;
     outcome=(r&&r.outcome)||outcome;
   }catch(e){}
+  btn.disabled=false;
   window.__irisInstallPrompt=null;
-  if(isStandalone()||outcome==="accepted"){location.reload();return}
-  showGate();
+    if(outcome==="accepted"){showInstalled();return}
+  showAndroidFallback();
 }
 
 /* ---- draggable chat button (unchanged) ---- */
@@ -891,6 +952,8 @@ async function boot(){
     show("auth");setErr("eL","Could not start the app. Check your connection and try again.");
   }
 }
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")validateSession()});
+window.addEventListener("focus",()=>validateSession());
 boot();
 
 </script>

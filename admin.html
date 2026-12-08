@@ -209,6 +209,8 @@ async function del(id,roll){
       body:JSON.stringify({user_id:id})
     });
     if(!res.ok){ const t=await res.text(); msg("Delete failed: "+t.slice(0,200)); return }
+    // Drop the deleted row straight away, then resync from the server.
+    rows=rows.filter(r=>r.id!==id); delete photos[id]; delete courses[id]; render();
     await refresh();
   }catch(e){ msg("Delete failed. Try again.") }
   finally{ busy=false }
