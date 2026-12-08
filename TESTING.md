@@ -38,8 +38,9 @@ On Android, remove any existing IRIS shortcut first (see “Test on a phone” a
       number, no nav and **no log out**.
 - [ ] In `admin.html`, B appears under **Pending** with full details, photo and courses.
 - [ ] Approve B: the waiting screen changes to the dashboard within ~5 seconds without a reload.
-- [ ] Reject a third account C: C sees the **Registration declined** message and still no log out.
-- [ ] Reload the pending/rejected screens: the status is still correct (read from the server).
+- [ ] Reject a third account C: C is signed out and lands on the **Log in** page with the rejection
+      message, without a reload. Reloading stays on the Log in page (no session is kept).
+- [ ] Reload the pending screen: the status is still correct (read from the server).
 
 ## 3. No log out + persistent session
 

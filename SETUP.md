@@ -127,7 +127,7 @@ npx supabase secrets set NAME=value
 ## 5. Publish
 
 Commit and push (Netlify auto-deploys), then hard-reload once. The service worker cache name is
-bumped to `iris-v14`; the new worker replaces the old one on the next load. The worker deliberately
+bumped to `iris-v15`; the new worker replaces the old one on the next load. The worker deliberately
 never intercepts `manifest.webmanifest`, `sw.js` or the PNG icons, so an old cached copy can never
 be handed to Chrome's install check.
 

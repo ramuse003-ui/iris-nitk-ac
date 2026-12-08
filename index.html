@@ -472,6 +472,7 @@ async function doLogin(){
 }
 
 async function enterSession(){
+  rejectedHandled=false;
   try{
     const {data:{user},error}=await sb.auth.getUser();
     if(error||!user){show("auth");return}
@@ -550,6 +551,7 @@ function openProfile(){
 
 /* ---- approval / offline screen + sync ---- */
 function renderStatus(st){
+  if(st==="rejected"){handleRejected();return}
   stopSync();
   $("nav").style.display="none";
   const rejected=st==="rejected";
@@ -659,6 +661,13 @@ async function validateSession(){
     if(ok===true)showApp();
   }
 }
+let rejectedHandled=false;
+async function handleRejected(){
+  if(rejectedHandled)return;
+  rejectedHandled=true;
+  await doLocalSignOut();
+  resetToLogin("Your registration was rejected by the admin. If you believe this is a mistake, contact the department office.");
+}
 async function handleDeleted(m){
   await doLocalSignOut();
   resetToRegister(m||"Your account is no longer available. Please register again.");
@@ -675,6 +684,14 @@ function resetToRegister(m){
   $("rp").value="";$("lu").value="";$("lp").value="";
   show("auth");tab("R");
   setErr("eR",m||"");
+}
+function resetToLogin(m){
+  photoData=null;
+  clearRenderedData();
+  $("rp").value="";$("lu").value="";$("lp").value="";
+  $("nav").style.display="none";
+  show("auth");tab("L");
+  setErr("eL",m||"");
 }
 /* ---- edit profile ---- */
 const EDIT_ROWS=[

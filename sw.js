@@ -2,7 +2,7 @@
  * Bump C on every release. Supabase / API / cross-origin requests are never
  * intercepted or cached: data always comes from the server.
  */
-const C = "iris-v14";
+const C = "iris-v15";
 const SHELL = [
   "./",
   "./index.html",
