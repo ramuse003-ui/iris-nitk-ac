@@ -56,7 +56,7 @@ that promotes it. Run it in the SQL editor (not through the API):
 ```sql
 insert into public.profiles (id,name,roll,registration_number,degree,branch,year,semester,category,gender,blood_group,father_name,date_of_birth,nationality,religion,phone,parent_phone,email,hostel,room,credits,cgpa,photo_path,status,is_admin)
 select u.id,'IRIS Admin','admin','admin','Administration','IRIS',1,1,'General','Other','O+','—','2000-01-01','Indian','—','—','—',u.email,'—','—',0,0,null,'approved',true
-from auth.users u where u.email = 'REPLACE_WITH_ADMIN_EMAIL'
+from auth.users u where u.email = 'ramuse003@gmail.com'
 on conflict (id) do update set is_admin = true, status = 'approved';
 ```
 
