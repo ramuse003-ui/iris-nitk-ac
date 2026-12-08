@@ -135,6 +135,8 @@ Do this on the Android phone, in Chrome, after the Netlify deploy.
    install screen.
 8. If step 4 showed *Add to home screen* only, the manifest was still not accepted by Chrome: open
    the site on a desktop Chrome, DevTools → *Application* → *Manifest* → check the *Installability*
-   section and send me every error shown there.
+   section and send me every error shown there. Also confirm the manifest response is
+   `application/manifest+json` and that `/`, `/manifest.webmanifest` and the three icons all return
+   200 with no redirect.
 
 On iPhone: Safari → *Share* → *Add to Home Screen* only (iOS has no install button).

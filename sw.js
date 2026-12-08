@@ -2,17 +2,13 @@
  * Bump C on every release. Supabase / API / cross-origin requests are never
  * intercepted or cached: data always comes from the server.
  */
-const C = "iris-v13";
+const C = "iris-v14";
 const SHELL = [
   "./",
   "./index.html",
   "./admin.html",
   "./config.js",
-  "./vendor/supabase-js-2.119.2.min.js",
-  "./manifest.webmanifest",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./icon-maskable-512.png"
+  "./vendor/supabase-js-2.119.2.min.js"
 ];
 
 self.addEventListener("install", e => {
@@ -41,6 +37,13 @@ self.addEventListener("fetch", e => {
   // Never cache API traffic (Supabase auth, REST, storage, functions).
   if (url.origin !== self.location.origin) return;
 
+  const last = url.pathname.split("/").pop();
+
+  // The manifest and icons decide whether Chrome can build a real WebAPK.
+  // Leave them entirely to the network so the worker can never answer with a
+  // stale or wrongly typed copy (which makes Android fall back to a shortcut).
+  if (last === "manifest.webmanifest" || last === "sw.js" || /\.png$/i.test(last)) return;
+
   // Navigations: network first so a deploy is picked up, cache when offline.
   if (req.mode === "navigate") {
     e.respondWith(
@@ -53,22 +56,6 @@ self.addEventListener("fetch", e => {
         .catch(() => caches.match(req).then(r =>
           r || caches.match(url.pathname.endsWith("admin.html") ? "./admin.html" : "./index.html")
         ))
-    );
-    return;
-  }
-
-  // The manifest decides whether Chrome offers a real install, so it must never
-  // be served stale; same for the worker itself.
-  const last = url.pathname.split("/").pop();
-  if (last === "manifest.webmanifest" || last === "sw.js") {
-    e.respondWith(
-      fetch(req)
-        .then(res => {
-          const copy = res.clone();
-          caches.open(C).then(c => c.put(req, copy)).catch(() => {});
-          return res;
-        })
-        .catch(() => caches.match(req))
     );
     return;
   }

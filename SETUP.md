@@ -127,7 +127,9 @@ npx supabase secrets set NAME=value
 ## 5. Publish
 
 Commit and push (Netlify auto-deploys), then hard-reload once. The service worker cache name is
-bumped to `iris-v13`; the new worker replaces the old one on the next load.
+bumped to `iris-v14`; the new worker replaces the old one on the next load. The worker deliberately
+never intercepts `manifest.webmanifest`, `sw.js` or the PNG icons, so an old cached copy can never
+be handed to Chrome's install check.
 
 The repo now contains a Netlify `_headers` file. It makes Netlify serve `manifest.webmanifest` as
 `application/manifest+json` instead of `application/octet-stream`, and keeps `index.html` and
