@@ -11,14 +11,23 @@ Use two accounts: **A** (admin) and **B** (a normal user). Use two browsers or a
 
 ## 1. Install prompt gate
 
+On Android, remove any existing IRIS shortcut first (see “Test on a phone” at the end of this file).
+
 - [ ] Open the site in a normal **Android Chrome** tab: only the install screen is visible (no login,
-      no register, no nav). If Chrome offers the prompt, **Install** triggers it.
+      no register, no nav), and Chrome does **not** show its own mini-infobar.
+- [ ] An **Install** button appears; tapping it opens Chrome’s install sheet. After installing, the
+      screen reads “Installed. Open IRIS from your home screen.”
+- [ ] If the install event never arrives, after ~4 s the screen says “Tap the browser menu (three dots),
+      then Install app” and warns **not** to use “Add to home screen”.
+- [ ] Chrome’s ⋮ menu says **Install app** (not “Add to home screen”).
 - [ ] Open in **iPhone Safari**: only the “Share → Add to Home Screen” steps are shown.
 - [ ] Open inside WhatsApp/Instagram: the screen asks to open the link in Chrome/Safari.
 - [ ] Open on desktop: a “use your phone” message is shown (no app content).
 - [ ] After installing, launch from the Home Screen: the gate is skipped and the app opens normally.
 - [ ] Open `http://localhost:...`: the gate is skipped (development exempt).
 - [ ] `admin.html` never shows the install gate.
+- [ ] DevTools → Application → Manifest: no installability errors, and the manifest Content-Type is
+      `application/manifest+json`.
 
 ## 2. Registration → pending → approval
 
@@ -103,3 +112,29 @@ await sb.from('profiles').update({ status:'approved', is_admin:true, roll:'hacke
 
 - [ ] Splash screen, logo, icons, course cards, dashboard flip card, profile tabs, photo viewer and
       the registration form look and behave exactly as before.
+- [ ] **Edit details** is on the **More** tab, styled like **Delete my account**; the Profile page has
+      no Edit button. Editing still locks photo and roll number, and saving returns to More.
+
+## 9. Test on a phone (install as a real app)
+
+Do this on the Android phone, in Chrome, after the Netlify deploy.
+
+1. **Remove the old shortcut/app.** Long-press the IRIS icon on the home screen → *Uninstall* (or
+   *Remove*). If it is missing, open Chrome → ⋮ → *History* → tap IRIS → ⋮ → *Remove* if offered.
+2. **Clear the site data** so no old manifest or service worker is reused: Chrome → ⋮ → *Settings* →
+   *Site settings* → *All sites* → *iris-nitk-ac.netlify.app* → *Clear & reset*.
+3. Open `https://iris-nitk-ac.netlify.app/` in Chrome. The install screen appears with an
+   **Install** button (no Chrome mini-infobar at the bottom).
+4. Before installing, open ⋮ and confirm the item reads **Install app**. If it reads *Add to home
+   screen*, do not use it — that creates the Chrome-badged shortcut.
+5. Tap **Install** on the screen (or *Install app* in ⋮) → **Install** in the sheet, then wait a few
+   seconds.
+6. Check the result: the home-screen icon has **no small Chrome badge**, and the app also appears in
+   the app drawer / Settings → Apps. That means it is a real WebAPK, not a shortcut.
+7. Launch from the home screen: it must open without browser UI (no address bar) and skip the
+   install screen.
+8. If step 4 showed *Add to home screen* only, the manifest was still not accepted by Chrome: open
+   the site on a desktop Chrome, DevTools → *Application* → *Manifest* → check the *Installability*
+   section and send me every error shown there.
+
+On iPhone: Safari → *Share* → *Add to Home Screen* only (iOS has no install button).

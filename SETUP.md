@@ -127,7 +127,16 @@ npx supabase secrets set NAME=value
 ## 5. Publish
 
 Commit and push (Netlify auto-deploys), then hard-reload once. The service worker cache name is
-bumped to `iris-v12`; the new worker replaces the old one on the next load.
+bumped to `iris-v13`; the new worker replaces the old one on the next load.
+
+The repo now contains a Netlify `_headers` file. It makes Netlify serve `manifest.webmanifest` as
+`application/manifest+json` instead of `application/octet-stream`, and keeps `index.html` and
+`sw.js` from being cached. Verify it after the deploy:
+
+```
+curl -sI https://<your-site>/manifest.webmanifest | grep -i content-type
+# expected: content-type: application/manifest+json; charset=utf-8
+```
 
 `admin.html` is reachable at `https://<your-site>/admin.html`. It is deliberately not linked
 from the app, is not in the install flow, and has its own sign-in. Bookmark it; do not share it.
