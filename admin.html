@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex, nofollow">
+<title>IRIS Admin</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#000;--card:#1a1a1a;--head:#101015;--ac:#5b5fc7;--tx:#f2f2f2;--mu:#a9a9a9;--red:#e53935;--grn:#43a047}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;margin:0;background:var(--bg);color:var(--tx);font-family:Poppins,system-ui,sans-serif}
+body{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px 60px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 10px}
+.brand{display:flex;align-items:baseline;gap:10px}
+.logo{font-family:Inter,system-ui,sans-serif;font-size:30px;font-weight:200;letter-spacing:5px;line-height:1;user-select:none}
+.tag{font-size:12px;color:var(--mu);letter-spacing:.08em;text-transform:uppercase}
+.card{background:var(--card);border-radius:14px;padding:16px}
+h1{font-size:20px;margin:18px 0 10px}
+h2{font-size:17px;margin:0 0 12px}
+p{line-height:1.45}
+.mu{color:var(--mu);font-size:13px}
+label{display:block;font-size:12px;color:var(--mu);margin:12px 0 4px}
+input{width:100%;background:var(--card);border:1px solid #2c2c2c;color:var(--tx);border-radius:10px;padding:11px 12px;font:400 15px Poppins,sans-serif;outline:0}
+input:focus{border-color:var(--ac)}
+.btn{width:100%;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:13px;font:500 15px Poppins,sans-serif;margin-top:14px;cursor:pointer}
+.btn:disabled{opacity:.6}
+.btn.o{background:var(--card);color:var(--tx);border:1px solid #2c2c2c}
+.btn.sm{width:auto;margin:0;padding:9px 14px;font-size:13px;border-radius:10px}
+.btn.red{background:var(--red)}
+.btn.grn{background:var(--grn)}
+.err{color:#ff6b6b;font-size:13px;margin-top:10px;min-height:18px}
+.hint{font-size:12px;color:var(--mu);margin-top:8px}
+.tabs{display:flex;background:var(--card);border-radius:12px;padding:4px;margin:14px 0 6px}
+.tabs button{flex:1;border:0;background:none;color:var(--mu);padding:10px;border-radius:9px;font:500 14px Poppins,sans-serif;cursor:pointer}
+.tabs button.on{background:var(--ac);color:#fff}
+.user{background:var(--card);border-radius:14px;padding:14px;margin:0 0 12px}
+.uh{display:flex;gap:12px;align-items:center}
+.av{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#2a2a2a;flex:none}
+.nm{font-weight:600;font-size:16px}
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.chip{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:500;margin-left:6px;vertical-align:middle}
+.chip.pending{background:#5c4a12;color:#ffd66b}
+.chip.approved{background:#14351d;color:#7ee2a0}
+.chip.rejected{background:#3d1517;color:#ff9a9a}
+.chip.admin{background:#23264f;color:#b9bcff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-top:12px}
+.f{min-width:0}
+.f span{display:block;font-size:11px;color:var(--mu)}
+.f b{display:block;font-size:13.5px;font-weight:500;word-break:break-word}
+.courses{margin-top:12px;border-top:1px solid #2c2c2c;padding-top:10px}
+.course{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:4px 0;border-bottom:1px solid #242424}
+.course:last-child{border-bottom:0}
+.course em{font-style:normal;color:var(--ac)}
+.center{text-align:center;padding:40px 10px;color:var(--mu)}
+.hide{display:none!important}
+@media(max-width:420px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="logo">IRIS</div><div class="tag">Admin</div></div>
+    <button class="btn o sm hide" id="out" onclick="doSignOut()">Sign out</button>
+  </header>
+
+  <section id="login">
+    <div class="card">
+      <h2>Admin sign in</h2>
+      <p class="mu">This page is for administrators only. There is no registration here.</p>
+      <label>Admin email</label><input id="ae" type="email" autocomplete="username">
+      <label>Password</label><input id="ap" type="password" autocomplete="current-password">
+      <div class="err" id="le"></div>
+      <button class="btn" id="lb" onclick="doLogin()">Sign in</button>
+    </div>
+  </section>
+
+  <section id="panel" class="hide">
+    <div class="tabs">
+      <button id="tP" class="on" onclick="setTab('pending')">Pending</button>
+      <button id="tU" onclick="setTab('users')">All users</button>
+    </div>
+    <div class="err" id="pe"></div>
+    <div id="list"></div>
+  </section>
+</div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase-js-2.119.2.min.js"></script>
+<script>
+const CFG=window.IRIS_CONFIG||{};
+const sb=supabase.createClient(CFG.supabaseUrl,CFG.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:"iris-admin-auth"}});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const AVATAR="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#2a2a2a"/><circle cx="50" cy="38" r="17" fill="#6b6b6b"/><path d="M14 100c2-26 18-38 36-38s34 12 36 38z" fill="#6b6b6b"/></svg>');
+let myId=null, tab="pending", rows=[], photos={}, courses={}, busy=false, timer=null, channel=null;
+
+function msg(t){$("pe").textContent=t||""}
+function online(){return navigator.onLine!==false}
+
+async function doLogin(){
+  if(!online()){ $("le").textContent="No internet connection."; return }
+  const email=$("ae").value.trim(), pass=$("ap").value;
+  if(!email||!pass){ $("le").textContent="Enter your email and password."; return }
+  $("lb").disabled=true; $("lb").textContent="Signing in…"; $("le").textContent="";
+  try{
+    const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
+    if(error){ $("le").textContent="Wrong email or password."; return }
+    const uid=data.user.id;
+    const {data:p,error:pe}=await sb.from("profiles").select("is_admin").eq("id",uid).maybeSingle();
+    if(pe){ $("le").textContent="Could not verify admin access."; await sb.auth.signOut({scope:"local"}); return }
+    if(!p||!p.is_admin){ $("le").textContent="This account is not an administrator."; await sb.auth.signOut({scope:"local"}); return }
+    myId=uid; await enterPanel();
+  }catch(e){ $("le").textContent="Sign-in failed. Try again." }
+  finally{ $("lb").disabled=false; $("lb").textContent="Sign in" }
+}
+
+async function doSignOut(){
+  stopSync();
+  await sb.auth.signOut();
+  myId=null; rows=[]; photos={}; courses={};
+  $("panel").classList.add("hide"); $("out").classList.add("hide");
+  $("login").classList.remove("hide"); $("ap").value="";
+}
+
+async function enterPanel(){
+  $("login").classList.add("hide"); $("panel").classList.remove("hide"); $("out").classList.remove("hide");
+  await refresh();
+  startSync();
+}
+
+function setTab(t){
+  tab=t; $("tP").classList.toggle("on",t==="pending"); $("tU").classList.toggle("on",t==="users");
+  render();
+}
+
+async function refresh(){
+  if(!online()){ msg("You're offline. Reconnect to refresh."); return }
+  msg("");
+  const {data,error}=await sb.from("profiles").select("*").order("created_at",{ascending:false});
+  if(error){ msg("Could not load users: "+error.message); return }
+  rows=data||[];
+  const ids=rows.map(r=>r.id);
+  photos={}; courses={};
+  const withPhotos=rows.filter(r=>r.photo_path);
+  if(withPhotos.length){
+    const {data:signed}=await sb.storage.from(CFG.photoBucket).createSignedUrls(withPhotos.map(r=>r.photo_path),3600);
+    (signed||[]).forEach((s,i)=>{ if(s&&!s.error) photos[withPhotos[i].id]=s.signedUrl });
+  }
+  if(ids.length){
+    const {data:cs}=await sb.from("courses").select("user_id,code,name,attendance,position").in("user_id",ids).order("position");
+    (cs||[]).forEach(c=>{ (courses[c.user_id]=courses[c.user_id]||[]).push(c) });
+  }
+  render();
+}
+
+function render(){
+  const list=tab==="pending"?rows.filter(r=>r.status==="pending"):rows;
+  if(!list.length){ $("list").innerHTML='<div class="center">'+(tab==="pending"?"No pending requests.":"No users yet.")+'</div>'; return }
+  $("list").innerHTML=list.map(r=>card(r,tab==="pending")).join("");
+}
+
+function card(r,pending){
+  const cs=courses[r.id]||[];
+  const fields=[
+    ["Roll number",r.roll],["Registration number",r.registration_number],["Degree",r.degree],["Branch",r.branch],
+    ["Year",r.year],["Semester",r.semester],["Category",r.category],["Gender",r.gender],["Blood group",r.blood_group],
+    ["Father's name",r.father_name],["Date of birth",r.date_of_birth],["Nationality",r.nationality],["Religion",r.religion],
+    ["Phone",r.phone],["Parent's phone",r.parent_phone],["Email",r.email],["Hostel",r.hostel],["Room",r.room],
+    ["Credits",r.credits],["CGPA",r.cgpa],["Requested",new Date(r.created_at).toLocaleString()]
+  ];
+  const chip='<span class="chip '+esc(r.status)+'">'+esc(r.status)+'</span>'+(r.is_admin?'<span class="chip admin">admin</span>':'');
+  return '<div class="user"><div class="uh"><img class="av" alt="" src="'+esc(photos[r.id]||AVATAR)+'">'+
+    '<div style="min-width:0"><div class="nm">'+esc(r.name)+chip+'</div><div class="mu">'+esc(r.roll)+' · '+esc(r.branch)+'</div></div></div>'+
+    '<div class="grid">'+fields.map(([k,v])=>'<div class="f"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join("")+'</div>'+
+    '<div class="courses">'+(cs.length?cs.map(c=>'<div class="course"><span><em>'+esc(c.code)+'</em> '+esc(c.name)+'</span><span>'+(c.attendance==null?"—":esc(c.attendance)+"%")+'</span></div>').join(""):'<div class="mu">No courses.</div>')+'</div>'+
+    '<div class="acts">'+
+      (pending?'<button class="btn sm grn" onclick="approve(\''+r.id+'\')">Approve</button><button class="btn sm o" onclick="reject(\''+r.id+'\')">Reject</button>':'')+
+      (r.is_admin?'':'<button class="btn sm red" onclick="del(\''+r.id+'\',\''+esc(r.roll).replace(/'/g,"")+'\')">Delete</button>')+
+    '</div></div>';
+}
+
+async function approve(id){ await setStatus(id,"approved") }
+async function reject(id){
+  if(!confirm("Reject this registration?"))return;
+  await setStatus(id,"rejected");
+}
+async function setStatus(id,status){
+  if(busy||!online())return; busy=true;
+  const {error}=await sb.from("profiles").update({status}).eq("id",id);
+  busy=false;
+  if(error){ msg("Could not update: "+error.message); return }
+  await refresh();
+}
+
+async function del(id,roll){
+  if(busy)return;
+  if(!confirm("Permanently delete "+roll+"'s account, profile, courses and photo?"))return;
+  if(!online()){ msg("No internet connection."); return }
+  busy=true;
+  try{
+    const token=await accessToken();
+    if(!token){ msg("Session expired. Sign in again."); return }
+    const res=await fetch(CFG.supabaseUrl+"/functions/v1/"+CFG.deleteFunction,{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,"apikey":CFG.supabasePublishableKey},
+      body:JSON.stringify({user_id:id})
+    });
+    if(!res.ok){ const t=await res.text(); msg("Delete failed: "+t.slice(0,200)); return }
+    await refresh();
+  }catch(e){ msg("Delete failed. Try again.") }
+  finally{ busy=false }
+}
+
+async function accessToken(){
+  let {data:{session}}=await sb.auth.getSession();
+  if(!session){ const r=await sb.auth.refreshSession(); session=r.data.session }
+  return session?session.access_token:null;
+}
+
+function startSync(){
+  stopSync();
+  channel=sb.channel("iris-admin-live")
+    .on("postgres_changes",{event:"*",schema:"public",table:"profiles"},()=>{ refresh().catch(()=>{}) })
+    .subscribe();
+  timer=setInterval(()=>{ if(!busy) refresh().catch(()=>{}) },20000);
+}
+function stopSync(){ if(timer){clearInterval(timer);timer=null} if(channel){sb.removeChannel(channel);channel=null} }
+
+async function boot(){
+  if(!CFG.supabaseUrl||!CFG.supabasePublishableKey){ $("le").textContent="Missing config.js."; return }
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session) return;
+  const {data:p,error}=await sb.from("profiles").select("is_admin").eq("id",session.user.id).maybeSingle();
+  if(error||!p||!p.is_admin){ await sb.auth.signOut({scope:"local"}); return }
+  myId=session.user.id;
+  await enterPanel();
+}
+boot();
+</script>
+</body>
+</html>
