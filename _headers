@@ -1,0 +1,15 @@
+# Netlify response headers.
+# Netlify does not map .webmanifest by default and falls back to
+# application/octet-stream, which is not a JSON MIME type. The HTML standard
+# treats a non-JSON manifest response as a failed fetch, and Chrome on Android
+# then installs a badged shortcut instead of a real WebAPK, so force the type.
+/manifest.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Never let a browser keep an old shell (install gate / service worker).
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
