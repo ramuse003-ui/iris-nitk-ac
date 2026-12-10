@@ -13,3 +13,15 @@
 
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate
+
+# APK download: force the Android package type and save it as IRIS.apk.
+/download/IRIS.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="IRIS.apk"
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Digital Asset Links for the TWA. Netlify already serves this path without a
+# redirect; keep the JSON type explicit.
+/.well-known/assetlinks.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=300

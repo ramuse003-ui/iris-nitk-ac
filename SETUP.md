@@ -127,9 +127,10 @@ npx supabase secrets set NAME=value
 ## 5. Publish
 
 Commit and push (Netlify auto-deploys), then hard-reload once. The service worker cache name is
-bumped to `iris-v15`; the new worker replaces the old one on the next load. The worker deliberately
-never intercepts `manifest.webmanifest`, `sw.js` or the PNG icons, so an old cached copy can never
-be handed to Chrome's install check.
+bumped to `iris-v16`; the new worker replaces the old one on the next load. The worker deliberately
+never intercepts `manifest.webmanifest`, `sw.js`, the PNG icons, `/download/` or `/.well-known/`,
+so an old cached copy can never be handed to Chrome's install check and an APK download always
+hits the network.
 
 The repo now contains a Netlify `_headers` file. It makes Netlify serve `manifest.webmanifest` as
 `application/manifest+json` instead of `application/octet-stream`, and keeps `index.html` and
@@ -138,6 +139,11 @@ The repo now contains a Netlify `_headers` file. It makes Netlify serve `manifes
 ```
 curl -sI https://<your-site>/manifest.webmanifest | grep -i content-type
 # expected: content-type: application/manifest+json; charset=utf-8
+curl -sI https://<your-site>/download/IRIS.apk | grep -iE "content-type|content-disposition"
+# expected: application/vnd.android.package-archive
+# expected: attachment; filename="IRIS.apk"
+curl -sI https://<your-site>/.well-known/assetlinks.json | grep -iE "HTTP/|content-type"
+# expected: 200, application/json, no location header
 ```
 
 `admin.html` is reachable at `https://<your-site>/admin.html`. It is deliberately not linked

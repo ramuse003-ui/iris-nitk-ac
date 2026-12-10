@@ -2,7 +2,7 @@
  * Bump C on every release. Supabase / API / cross-origin requests are never
  * intercepted or cached: data always comes from the server.
  */
-const C = "iris-v15";
+const C = "iris-v16";
 const SHELL = [
   "./",
   "./index.html",
@@ -43,6 +43,10 @@ self.addEventListener("fetch", e => {
   // Leave them entirely to the network so the worker can never answer with a
   // stale or wrongly typed copy (which makes Android fall back to a shortcut).
   if (last === "manifest.webmanifest" || last === "sw.js" || /\.png$/i.test(last)) return;
+
+  // The APK download and Digital Asset Links must always hit the network.
+  if (url.pathname.startsWith("/download/") || /\.apk$/i.test(url.pathname)) return;
+  if (url.pathname.startsWith("/.well-known/")) return;
 
   // Navigations: network first so a deploy is picked up, cache when offline.
   if (req.mode === "navigate") {

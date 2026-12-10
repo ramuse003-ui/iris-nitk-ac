@@ -80,6 +80,7 @@ nav button.on{color:var(--ac)}
 #viewer img{width:100%;max-height:100%;object-fit:contain}
 .ph{display:grid;place-items:center;flex:1;color:var(--mu);text-align:center;padding:30px;font-size:15px}
 .btn{width:100%;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:13px;font:500 15px Poppins,sans-serif;margin-top:14px}
+a.btn{display:block;text-align:center;text-decoration:none}
 .btn.o{background:var(--card);color:var(--tx)}
 .pvh{transition:background .2s;font-weight:600}.pvh.sc{background:var(--head)}
 .pi.l{font-size:16px}.pi.l b{font-size:17px}
@@ -135,7 +136,6 @@ input:focus,select:focus{border-color:var(--ac)}
 .dlgP{color:var(--mu);font-size:14px;line-height:1.5;margin:0 0 6px}
 </style>
 
-<script>window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__irisInstallPrompt=e;if(window.__irisPromptReady)window.__irisPromptReady();});</script>
 <script src="config.js"></script>
 <script src="vendor/supabase-js-2.119.2.min.js"></script>
 </head>
@@ -242,9 +242,9 @@ input:focus,select:focus{border-color:var(--ac)}
   <main class="gateMain">
     <img class="gateIcon" src="icon-192.png" alt="IRIS">
     <h2 class="gateTitle">Install IRIS</h2>
-    <div id="gateSteps" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
     <p class="gateP" id="gateText"></p>
-    <button class="btn" id="gateBtn" style="display:none;max-width:340px" onclick="doInstall()">Install</button>
+    <div id="gateSteps" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+    <a class="btn" id="gateBtn" href="/download/IRIS.apk" download="IRIS.apk" style="display:none;max-width:340px">Download IRIS</a>
   </main>
 </section>
 
@@ -842,7 +842,12 @@ async function doLocalSignOut(){
 
 /* ---- install gate ---- */
 function isStandalone(){
-  try{return (window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true}catch(e){return false}
+  try{
+    if(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)return true;
+    if(navigator.standalone===true)return true;
+    // The TWA launches the site with an android-app:// referrer.
+    return /^android-app:\/\//i.test(document.referrer||"");
+  }catch(e){return false}
 }
 function gateExempt(){
   if(location.protocol==="file:")return true;
@@ -854,17 +859,15 @@ function isIOS(){return /iPad|iPhone|iPod/.test(ua())||(navigator.platform==="Ma
 function isAndroid(){return /Android/i.test(ua())}
 function isInApp(){return /(FBAN|FBAV|FB_IAB|Instagram|WhatsApp|MicroMessenger|Snapchat|Pinterest|LinkedInApp|Line\/)/i.test(ua())}
 function isIOSNonSafari(){return isIOS()&&/(CriOS|FxiOS|EdgiOS|OPiOS|mercury)/i.test(ua())}
-let gateTimer=null;
 function showGate(){
   document.querySelectorAll(".view").forEach(v=>v.classList.remove("on"));
   $("nav").style.display="none";
   $("install").classList.add("on");
   const t=$("gateText"),steps=$("gateSteps"),btn=$("gateBtn");
   btn.style.display="none";steps.innerHTML="";t.textContent="";
-  clearTimeout(gateTimer);
   if(isInApp()){
     t.textContent="Open IRIS in a real browser to install it.";
-    steps.innerHTML='<p class="gateP">This page opened inside another app. Tap the menu and choose <b>Open in '+(isIOS()?"Safari":"Chrome")+'</b>, then add IRIS to your Home Screen.</p>';
+    steps.innerHTML='<p class="gateP">This page opened inside another app. Tap the menu and choose <b>Open in '+(isIOS()?"Safari":"Chrome")+'</b>, then open the IRIS page there.</p>';
     return;
   }
   if(isIOS()){
@@ -874,64 +877,22 @@ function showGate(){
     return;
   }
   if(isAndroid()){
-    if(window.__irisInstallPrompt){
-      t.textContent="Install IRIS for the full app experience.";
-      btn.style.display="block";
-    }else{
-      t.textContent="Preparing the install…";
-    }
-    // Chrome can fire the event late, or never after a dismissed prompt.
-    gateTimer=setTimeout(()=>{if(!window.__irisInstallPrompt)showAndroidFallback()},4000);
+    t.textContent="Download the IRIS app, then open it from your app drawer.";
+    steps.innerHTML='<ol class="gateSteps">'+
+      '<li>Tap <b>Download IRIS</b>, then tap <b>Download anyway</b> if Chrome warns.</li>'+
+      '<li>Open the downloaded <b>IRIS.apk</b> file.</li>'+
+      '<li>Allow Chrome to install unknown apps when asked.</li>'+
+      '<li>Tap <b>Install</b>.</li>'+
+      '<li>If Play Protect warns, tap <b>More details</b> &gt; <b>Install anyway</b>.</li>'+
+      '</ol>'+
+      '<p class="gateP"><b>Already installed?</b> Open IRIS from your app drawer.</p>';
+    btn.textContent="Download IRIS";
+    btn.href="/download/IRIS.apk";
+    btn.style.display="block";
     return;
   }
   t.textContent="Install IRIS on your phone";
   steps.innerHTML='<p class="gateP">Open this link on an Android phone in Chrome, or on an iPhone in Safari, then add IRIS to your Home Screen.</p>';
-}
-function showAndroidFallback(){
-  if(!$("install")||!$("install").classList.contains("on"))return;
-  clearTimeout(gateTimer);
-  $("gateBtn").style.display="none";
-  $("gateText").textContent="Tap the browser menu (three dots), then Install app.";
-  $("gateSteps").innerHTML='<ol class="gateSteps"><li>Tap the <b>⋮</b> menu in Chrome.</li><li>Tap <b>Install app</b>.</li><li>Tap <b>Install</b> to confirm.</li></ol>'+
-    '<p class="gateP"><b>Do not choose “Add to home screen”</b> — that only creates a shortcut with a Chrome badge, so IRIS would not open as a full app.</p>';
-}
-function showInstalled(){
-  clearTimeout(gateTimer);
-  if(!$("install"))return;
-  $("gateBtn").style.display="none";
-  $("gateSteps").innerHTML="";
-  $("gateText").innerHTML="<b>Installed.</b> Open IRIS from your home screen.";
-}
-window.addEventListener("appinstalled",()=>{
-  window.__irisInstallPrompt=null;
-  if($("install")&&$("install").classList.contains("on"))showInstalled();
-});
-window.__irisPromptReady=function(){
-  const p=window.__irisInstallPrompt;
-  if(!p)return;
-  clearTimeout(gateTimer);
-  if($("install")&&$("install").classList.contains("on")&&isAndroid()&&!isInApp()&&!isIOS()){
-    $("gateText").textContent="Install IRIS for the full app experience.";
-    $("gateSteps").innerHTML="";
-    $("gateBtn").style.display="block";
-  }
-};
-// The event may have fired before this script ran; use the stored one right away.
-if(window.__irisInstallPrompt)window.__irisPromptReady();
-async function doInstall(){
-  const p=window.__irisInstallPrompt;
-  if(!p){showAndroidFallback();return}
-  const btn=$("gateBtn");btn.disabled=true;
-  let outcome="dismissed";
-  try{
-    p.prompt();
-    const r=await p.userChoice;
-    outcome=(r&&r.outcome)||outcome;
-  }catch(e){}
-  btn.disabled=false;
-  window.__irisInstallPrompt=null;
-    if(outcome==="accepted"){showInstalled();return}
-  showAndroidFallback();
 }
 
 /* ---- draggable chat button (unchanged) ---- */
