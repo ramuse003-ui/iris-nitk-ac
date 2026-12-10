@@ -3,6 +3,6 @@
       "target": {
         "namespace": "android_app",
         "package_name": "app.netlify.iris_nitk_ac.twa",
-        "sha256_cert_fingerprints": ["03:23:81:D3:59:5D:AD:BE:4D:29:CB:C9:B5:2C:3F:07:F9:A6:E5:E4:A9:41:52:78:DE:2C:E1:F7:61:4D:94:75"]
+        "sha256_cert_fingerprints": ["3C:1D:25:9C:6E:CF:1C:58:FE:68:E4:F2:9D:C0:3B:33:8F:BF:75:F0:CF:CE:6C:B6:15:CE:8A:A4:4C:9D:BD:23"]
       }
     }]
